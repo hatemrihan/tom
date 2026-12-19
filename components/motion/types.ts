@@ -30,6 +30,8 @@ export type Field =
   | (FieldBase & { type: "list"; hint?: string })
   | (FieldBase & { type: "color" })
   | (FieldBase & { type: "toggle" })
+  /** One of a few choices: its value, and how it reads. */
+  | (FieldBase & { type: "select"; options: [string, string][] })
   | (FieldBase & { type: "number"; min: number; max: number; step: number; unit?: string })
   | (FieldBase & { type: "media" })
   /** A list of pictures: add, remove, replace, reorder. */

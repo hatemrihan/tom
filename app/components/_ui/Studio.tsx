@@ -677,6 +677,21 @@ function Control({ field, value, onChange, onFile }: { field: Field; value: Valu
     );
   }
 
+  if (field.type === "select") {
+    return (
+      <label className="block space-y-1.5">
+        {name}
+        <select className={cn(INPUT, "cursor-pointer dark:bg-neutral-950")} value={String(value)} onChange={(e) => onChange(e.target.value)}>
+          {field.options.map(([id, text]) => (
+            <option key={id} value={id}>
+              {text}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+
   if (field.type === "number") {
     const n = Number(value ?? 0);
     return (

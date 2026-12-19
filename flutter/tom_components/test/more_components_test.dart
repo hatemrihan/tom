@@ -353,7 +353,7 @@ void main() {
   });
 
   testWidgets(
-    'SwirlGallery swirls, blurs only the far cards and can be tapped',
+    'HatoomGallery swirls, blurs only the far cards and its button works',
     (tester) async {
       var taps = 0;
       await tester.pumpWidget(
@@ -361,7 +361,7 @@ void main() {
           SizedBox(
             width: 400,
             height: 300,
-            child: SwirlGallery(
+            child: HatoomGallery(
               images: [pixel, pixel, pixel],
               title: 'Universe',
               subtitle: 'Article',
@@ -408,14 +408,111 @@ void main() {
     },
   );
 
-  testWidgets('SwirlGallery stands still and sharp without animations', (
+  testWidgets('HatoomGallery opens a tapped card, and rests while it is open', (
+    tester,
+  ) async {
+    int? tapped;
+    await tester.pumpWidget(
+      host(
+        SizedBox(
+          width: 600,
+          height: 500,
+          child: HatoomGallery(
+            images: [pixel, pixel, pixel, pixel],
+            title: 'Universe',
+            burst: true,
+            onCardTap: (i) => tapped = i,
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 2));
+
+    // A sharp card, out where it can be seen.
+    Finder card() {
+      final area = tester.getRect(find.byType(HatoomGallery)).deflate(40);
+      for (final e in find.byType(GestureDetector).evaluate()) {
+        final one = find.byElementPredicate((o) => o == e);
+        final c = tester.getCenter(one);
+        if (area.contains(c) && (c - area.center).distance > 170) return one;
+      }
+      throw StateError('no card in view');
+    }
+
+    await tester.tapAt(tester.getCenter(card()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tapped, isNotNull);
+    expect(find.bySemanticsLabel('Photo ${tapped! + 1}'), findsOneWidget);
+
+    Matrix4 at() => tester
+        .widgetList<Transform>(
+          find.descendant(
+            of: find.byType(HatoomGallery),
+            matching: find.byType(Transform),
+          ),
+        )
+        .first
+        .transform
+        .clone();
+    final resting = at();
+    await tester.pump(const Duration(seconds: 1));
+    expect(at(), resting);
+
+    // Tapping again puts it back, and the swirl goes on from where it was.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(at(), isNot(resting));
+  });
+
+  testWidgets('HatoomGallery shows every way for the title to arrive', (
+    tester,
+  ) async {
+    for (final reveal in HatoomReveal.values) {
+      await tester.pumpWidget(
+        host(
+          SizedBox(
+            width: 600,
+            height: 400,
+            child: HatoomGallery(
+              key: ValueKey(reveal),
+              images: [pixel],
+              kicker: 'New',
+              title: reveal == HatoomReveal.letters ? 'أهلاً بك' : 'One two',
+              reveal: reveal,
+              inward: true,
+              clockwise: true,
+              grayscale: 1,
+              border: 2,
+              shadow: 1,
+              ratio: 0.8,
+              place: Alignment.bottomCenter,
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text(reveal == HatoomReveal.letters ? 'أهلاً بك' : 'One two'),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('HatoomGallery stands still and sharp without animations', (
     tester,
   ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: MediaQuery(
           data: const MediaQueryData(disableAnimations: true),
-          child: SwirlGallery(images: [pixel], title: 'Universe'),
+          child: HatoomGallery(images: [pixel], title: 'Universe'),
         ),
       ),
     );
@@ -430,13 +527,13 @@ void main() {
     );
   });
 
-  testWidgets('SwirlGallery copes with no images', (tester) async {
+  testWidgets('HatoomGallery copes with no images', (tester) async {
     await tester.pumpWidget(
       host(
         const SizedBox(
           width: 200,
           height: 200,
-          child: SwirlGallery(images: [], title: 'Universe'),
+          child: HatoomGallery(images: [], title: 'Universe'),
         ),
       ),
     );

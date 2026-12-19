@@ -4,16 +4,15 @@ import 'package:tomm/tomm.dart';
 void main() => runApp(const GalleryApp());
 
 const _photos = [
-  'hood',
-  'dress',
-  'bouquet',
-  'street',
-  'horse',
-  'paris',
-  'lilies',
-  'coat',
-  'peonies',
-  'floor',
+  'people/einstein.jpg',
+  'people/curie.jpg',
+  'people/feynman.jpg',
+  'people/bohr.jpg',
+  'art/hatoom/hatem.webp',
+  'people/dirac.jpg',
+  'people/schrodinger.jpg',
+  'people/oppenheimer.jpg',
+  'people/tesla.jpg',
 ];
 
 /// A small gallery: one screen, a handful of the widgets, nothing to set up.
@@ -63,17 +62,17 @@ class _GalleryState extends State<Gallery> {
               ),
             ),
 
-            // Pictures spiral out from the centre, blurred until they come close.
+            // Pictures spiral out from the centre, blurred until they come close. Tap one.
             Section(
-              'Swirl gallery',
+              'Hatoom gallery',
               child: SizedBox(
                 height: 420,
-                child: SwirlGallery(
+                child: HatoomGallery(
                   title: 'A whole new universe',
-                  labels: const ('Swirl gallery', '', '2026'),
+                  labels: const ('Hatoom gallery', '', '2026'),
                   images: [
-                    for (final name in _photos)
-                      NetworkImage('https://tomm.one/art/swirl/$name.webp'),
+                    for (final path in _photos)
+                      NetworkImage('https://tomm.one/$path'),
                   ],
                 ),
               ),

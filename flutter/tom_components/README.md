@@ -76,7 +76,7 @@ Each name links to its page, with a live preview and the full source.
 | [`LiquidGlassOrb`](https://tomm.one/components/liquid-glass-orb) | An AI assistant orb: coloured liquid merges inside glass, reacting to each state. |
 | [`DynamicIsland`](https://tomm.one/components/dynamic-island) | A small pill that springs between sizes to say the small things: saved, copied, publishing, live. |
 | [`StairsPreloader`](https://tomm.one/components/stairs-preloader) | Counts to 100, then lifts away as a staircase to reveal the page. |
-| [`SwirlGallery`](https://tomm.one/components/swirl-gallery) | Photographs spiral out from the centre around a title, blurred while far away and sharp as they come close. |
+| [`HatoomGallery`](https://tomm.one/components/hatoom-gallery) | Photographs spiral out from the centre around a title, blurred while far away and sharp as they come close. Tap one to open it. |
 | [`WordsPreloader`](https://tomm.one/components/words-preloader) | Says a few words, one at a time, then the cover lifts away with a bowed edge to reveal the page. |
 | [`Signature`](https://tomm.one/components/signature) | A signature that draws itself at a constant pen speed. |
 | [`NumberFlow`](https://tomm.one/components/number-flow) | Digits spin like reels to their new value, with prefix, suffix and thousands separators. |
