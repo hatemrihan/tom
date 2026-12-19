@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
  * and reads everything it shows from one of these.
  */
 
-export type Value = string | number | boolean | string[] | Media | null;
+export type Value = string | number | boolean | string[] | Media | Media[] | null;
 export type Values = Record<string, Value>;
 
 /** A picture or film the visitor chose. It stays on their machine. */
@@ -31,7 +31,9 @@ export type Field =
   | (FieldBase & { type: "color" })
   | (FieldBase & { type: "toggle" })
   | (FieldBase & { type: "number"; min: number; max: number; step: number; unit?: string })
-  | (FieldBase & { type: "media" });
+  | (FieldBase & { type: "media" })
+  /** A list of pictures: add, remove, replace, reorder. */
+  | (FieldBase & { type: "images" });
 
 export interface Layer {
   id: string;
@@ -71,6 +73,7 @@ export interface MotionSpec<V extends Values = Values> {
 
 export const FORMATS = [
   { id: "16:9", w: 1280, h: 720 },
+  { id: "4:3", w: 960, h: 720 },
   { id: "1:1", w: 720, h: 720 },
   { id: "4:5", w: 720, h: 900 },
   { id: "9:16", w: 720, h: 1280 },

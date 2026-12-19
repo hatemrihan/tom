@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Eye, EyeOff, Maximize2, Minimize2, Pause, Play, Repeat } from "lucide-react";
+import { Eye, EyeOff, Maximize2, Minimize2, Pause, Play, Plus, Repeat, X } from "lucide-react";
 import { specs } from "@/components/motion/specs";
 import { canEncode, createPainter, download, encodeMp4, imagesReady, pickEngine, seekMedia, toPng, type Painter } from "@/components/motion/export";
 import { FORMATS, type Field, type Format, type Media, type Segment, type Value, type Values } from "@/components/motion/types";
@@ -22,6 +22,9 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 const seconds = (ms: number) => (ms / 1000).toFixed(2);
 const drawable = { drawable: "" } as object;
 const drawableCanvas = { content: "drawable" } as object;
+
+/** The visitor's files held by one field, whether it takes one or many. */
+const filesIn = (field: Field, value: Value): Media[] => (field.type === "images" ? (value as Media[]) : field.type === "media" && value ? [value as Media] : []);
 
 type Job = { kind: "mp4" | "png"; time: number; done: number; total: number };
 type Saved = { name: string; url: string; size: string };
@@ -142,10 +145,14 @@ export default function Studio({ slug }: { slug: string }) {
     const onError = (e: Event) => {
       const broken = e.target as HTMLElement;
       if (!(broken instanceof HTMLVideoElement) && !(broken instanceof HTMLImageElement)) return;
-      const field = spec.fields.find((f) => f.type === "media" && (latest.current[f.key] as Media | null)?.url === broken.getAttribute("src"));
-      if (!field) return;
-      setError(`This browser cannot show ${(latest.current[field.key] as Media).name}. Try an MP4, WebM, JPG or PNG.`);
-      setValues((v) => ({ ...v, [field.key]: null }));
+      const url = broken.getAttribute("src");
+      for (const field of spec.fields) {
+        const file = filesIn(field, latest.current[field.key]).find((m) => m.url === url);
+        if (!file) continue;
+        setError(`This browser cannot show ${file.name}. Try ${field.type === "images" ? "a JPG, PNG or WebP" : "an MP4, WebM, JPG or PNG"}.`);
+        setValues((v) => ({ ...v, [field.key]: field.type === "images" ? (v[field.key] as Media[]).filter((m) => m.url !== url) : null }));
+        return;
+      }
     };
     el.addEventListener("error", onError, true);
     return () => el.removeEventListener("error", onError, true);
@@ -180,7 +187,18 @@ export default function Studio({ slug }: { slug: string }) {
     setError("");
     set(key, { kind, url: URL.createObjectURL(file), name: file.name });
   };
-  const mediaKey = spec.fields.find((f) => f.type === "media")?.key;
+  // Adds pictures to the end of a list, or puts one in the place of another.
+  const chooseMany = (key: string, files: File[], at?: number) => {
+    if (!files.length) return;
+    const added = files.filter((f) => f.type.startsWith("image/")).map((f): Media => ({ kind: "image", url: URL.createObjectURL(f), name: f.name }));
+    setError(added.length < files.length ? "Only images can go here." : "");
+    if (!added.length) return;
+    const list = values[key] as Media[];
+    if (at === undefined) return set(key, [...list, ...added]);
+    URL.revokeObjectURL(list[at].url);
+    set(key, list.toSpliced(at, 1, ...added));
+  };
+  const mediaField = spec.fields.find((f) => f.type === "media" || f.type === "images");
 
   /* -------------------------------- export -------------------------------- */
 
@@ -394,11 +412,12 @@ export default function Studio({ slug }: { slug: string }) {
       {/* --------------------------------- stage ------------------------------ */}
       <div
         ref={well}
-        onDragOver={(e) => mediaKey && e.preventDefault()}
+        onDragOver={(e) => mediaField && e.preventDefault()}
         onDrop={(e) => {
-          if (!mediaKey) return;
+          if (!mediaField) return;
           e.preventDefault();
-          choose(mediaKey, e.dataTransfer.files[0]);
+          if (mediaField.type === "images") chooseMany(mediaField.key, Array.from(e.dataTransfer.files));
+          else choose(mediaField.key, e.dataTransfer.files[0]);
         }}
         className={cn("relative flex min-h-0 items-center justify-center overflow-hidden bg-neutral-100 [grid-area:stage] dark:bg-neutral-900", !full && "h-[300px] md:h-auto")}
       >
@@ -468,7 +487,11 @@ export default function Studio({ slug }: { slug: string }) {
             return (
               <div key={field.key}>
                 {heading && <p className={cn("mb-3 border-b pb-1.5", RULE, i > 0 && "mt-6")}>{heading}</p>}
-                <Control field={field} value={values[field.key]} onChange={(v) => set(field.key, v)} onFile={(file) => choose(field.key, file)} />
+                {field.type === "images" ? (
+                  <Images label={field.label} value={values[field.key] as Media[]} onChange={(v) => set(field.key, v)} onFiles={(files, at) => chooseMany(field.key, files, at)} />
+                ) : (
+                  <Control field={field} value={values[field.key]} onChange={(v) => set(field.key, v)} onFile={(file) => choose(field.key, file)} />
+                )}
               </div>
             );
           })}
@@ -693,6 +716,100 @@ function Control({ field, value, onChange, onFile }: { field: Field; value: Valu
           </button>
         )}
       </p>
+    </div>
+  );
+}
+
+/** A list of pictures: click one to replace it, drag it (or use the arrow keys) to move it. */
+function Images({ label, value, onChange, onFiles }: { label: string; value: Media[]; onChange: (value: Media[]) => void; onFiles: (files: File[], at?: number) => void }) {
+  const [dragged, setDragged] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const move = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= value.length) return;
+    onChange(value.toSpliced(from, 1).toSpliced(to, 0, value[from]));
+  };
+  const take = (e: React.ChangeEvent<HTMLInputElement>, at?: number) => {
+    onFiles(Array.from(e.target.files ?? []), at);
+    // So the same file can be chosen again.
+    e.target.value = "";
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <span className="flex justify-between">
+        <span className="font-normal text-neutral-500">{label}</span>
+        <span className="font-normal tabular-nums text-neutral-400">{value.length}</span>
+      </span>
+      <ul className="grid grid-cols-4 gap-1.5">
+        {value.map((m, i) => (
+          <li
+            key={m.url}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = "move";
+              setDragged(i);
+            }}
+            onDragEnd={() => {
+              setDragged(null);
+              setOver(null);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (over !== i) setOver(i);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (dragged !== null) move(dragged, i);
+              else onFiles(Array.from(e.dataTransfer.files).slice(0, 1), i);
+              setDragged(null);
+              setOver(null);
+            }}
+            className={cn("group relative aspect-square", dragged === i && "opacity-40")}
+          >
+            <label
+              title={`${m.name}. Click to replace, drag to move.`}
+              className={cn(
+                "block size-full cursor-pointer overflow-hidden rounded-md outline-offset-1 outline-neutral-900 focus-within:outline-2 dark:outline-white",
+                over === i && dragged !== i && "outline-2",
+              )}
+            >
+              <input
+                type="file"
+                accept="image/*"
+                aria-label={`Replace image ${i + 1}, ${m.name}. Arrow keys move it.`}
+                className="sr-only"
+                onChange={(e) => take(e, i)}
+                onKeyDown={(e) => {
+                  const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+                  if (!step) return;
+                  e.preventDefault();
+                  move(i, i + step);
+                }}
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={m.url} alt="" draggable={false} className="size-full object-cover" />
+            </label>
+            <button
+              type="button"
+              aria-label={`Remove image ${i + 1}, ${m.name}`}
+              onClick={() => {
+                URL.revokeObjectURL(m.url);
+                onChange(value.toSpliced(i, 1));
+              }}
+              className="absolute -right-1 -top-1 cursor-pointer rounded-full bg-neutral-900 p-0.5 text-white opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 dark:bg-white dark:text-neutral-900 [@media(hover:none)]:opacity-100"
+            >
+              <X className="size-2.5" />
+            </button>
+          </li>
+        ))}
+        <li className="aspect-square">
+          <label className={cn("flex size-full cursor-pointer items-center justify-center rounded-md border border-dashed text-neutral-400 transition-colors focus-within:border-neutral-900 hover:border-neutral-900 dark:focus-within:border-white dark:hover:border-white", RULE)}>
+            <input type="file" accept="image/*" multiple aria-label="Add images" className="sr-only" onChange={(e) => take(e)} />
+            <Plus className="size-3.5" />
+          </label>
+        </li>
+      </ul>
+      <p className="font-normal text-neutral-400">Stays on your machine</p>
     </div>
   );
 }
