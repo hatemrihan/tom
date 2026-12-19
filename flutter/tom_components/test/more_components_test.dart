@@ -352,6 +352,98 @@ void main() {
     expect(find.text('Page'), findsOneWidget);
   });
 
+  testWidgets(
+    'SwirlGallery swirls, blurs only the far cards and can be tapped',
+    (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        host(
+          SizedBox(
+            width: 400,
+            height: 300,
+            child: SwirlGallery(
+              images: [pixel, pixel, pixel],
+              title: 'Universe',
+              subtitle: 'Article',
+              button: 'Explore',
+              onButtonPressed: () => taps++,
+              labels: const ('Left', 'Middle', 'Year 26'),
+              cards: 100,
+            ),
+          ),
+        ),
+      );
+      // Asking for too many is capped.
+      final cards = find.byType(ImageFiltered);
+      expect(cards, findsNWidgets(24));
+      final blurred = tester
+          .widgetList<ImageFiltered>(cards)
+          .where((c) => c.enabled)
+          .length;
+      expect(blurred, inInclusiveRange(1, 12));
+
+      // The title fades in and the cards move on.
+      double titleOpacity() => tester
+          .widget<Opacity>(
+            find
+                .ancestor(
+                  of: find.text('Universe'),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity;
+      expect(titleOpacity(), 0);
+      final card = find.byKey(const ValueKey(12));
+      Matrix4 at() => tester.widget<Transform>(card).transform.clone();
+      final before = at();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 1500));
+      expect(titleOpacity(), 1);
+      expect(at(), isNot(before));
+
+      expect(find.text('YEAR 26'), findsOneWidget);
+      await tester.tap(find.text('Explore'));
+      expect(taps, 1);
+    },
+  );
+
+  testWidgets('SwirlGallery stands still and sharp without animations', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: SwirlGallery(images: [pixel], title: 'Universe'),
+        ),
+      ),
+    );
+    // Nothing is left running, so this settles.
+    await tester.pumpAndSettle();
+    expect(find.text('Universe'), findsOneWidget);
+    expect(
+      tester
+          .widgetList<ImageFiltered>(find.byType(ImageFiltered))
+          .where((c) => c.enabled),
+      isEmpty,
+    );
+  });
+
+  testWidgets('SwirlGallery copes with no images', (tester) async {
+    await tester.pumpWidget(
+      host(
+        const SizedBox(
+          width: 200,
+          height: 200,
+          child: SwirlGallery(images: [], title: 'Universe'),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('DevourInput swallows the text and submits it', (tester) async {
     String? sent;
     await tester.pumpWidget(

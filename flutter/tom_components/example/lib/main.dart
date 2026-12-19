@@ -3,6 +3,19 @@ import 'package:tomm/tomm.dart';
 
 void main() => runApp(const GalleryApp());
 
+const _photos = [
+  'hood',
+  'dress',
+  'bouquet',
+  'street',
+  'horse',
+  'paris',
+  'lilies',
+  'coat',
+  'peonies',
+  'floor',
+];
+
 /// A small gallery: one screen, a handful of the widgets, nothing to set up.
 class GalleryApp extends StatelessWidget {
   const GalleryApp({super.key});
@@ -47,6 +60,22 @@ class _GalleryState extends State<Gallery> {
                 label: 'Hold to delete',
                 resetAfter: const Duration(seconds: 2),
                 onConfirm: () => setState(() => _status = 'Deleted'),
+              ),
+            ),
+
+            // Pictures spiral out from the centre, blurred until they come close.
+            Section(
+              'Swirl gallery',
+              child: SizedBox(
+                height: 420,
+                child: SwirlGallery(
+                  title: 'A whole new universe',
+                  labels: const ('Swirl gallery', '', '2026'),
+                  images: [
+                    for (final name in _photos)
+                      NetworkImage('https://tomm.one/art/swirl/$name.webp'),
+                  ],
+                ),
               ),
             ),
 

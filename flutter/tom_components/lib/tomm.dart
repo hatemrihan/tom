@@ -29,6 +29,7 @@ export 'src/segment_tags.dart';
 export 'src/signature.dart';
 export 'src/stairs_preloader.dart';
 export 'src/swap_converter.dart';
+export 'src/swirl_gallery.dart';
 export 'src/text_reveal_scroll.dart';
 export 'src/tick_scrollbar.dart';
 export 'src/tom_qr.dart';
