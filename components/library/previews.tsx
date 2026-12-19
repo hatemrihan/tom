@@ -33,6 +33,7 @@ export const previews: Record<string, ComponentType> = {
   "signature": dynamic(() => import("./demos/signature"), { ssr: false, loading }),
   "stairs-preloader": dynamic(() => import("./demos/stairs-preloader"), { ssr: false, loading }),
   "swap-converter": dynamic(() => import("./demos/swap-converter"), { ssr: false, loading }),
+  "swirl-gallery": dynamic(() => import("./demos/swirl-gallery"), { ssr: false, loading }),
   "text-reveal-scroll": dynamic(() => import("./demos/text-reveal-scroll"), { ssr: false, loading }),
   "tick-scrollbar": dynamic(() => import("./demos/tick-scrollbar"), { ssr: false, loading }),
   "topographic-flow": dynamic(() => import("./demos/topographic-flow"), { ssr: false, loading }),

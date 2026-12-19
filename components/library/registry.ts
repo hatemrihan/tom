@@ -182,6 +182,23 @@ export const registry: RegistryEntry[] = [
     added: "2026-11-06",
   },
   {
+    slug: "swirl-gallery",
+    name: "Swirl Gallery",
+    description: "Photographs spiral out from the centre around a title, blurred while far away and sharp as they come close.",
+    category: "Media",
+    files: ["swirl-gallery/swirl-gallery.tsx", "_lib/noise.ts"],
+    dependencies: BASE,
+    notes: [
+      "It fills the box you give it, so set a height.",
+      "Every frame is worked out from the time alone. Pass `time` to scrub it yourself, which is how the Motion tab drives it.",
+      "It rests while off screen. With reduced motion on, the cards stand still and sharp around the title.",
+    ],
+    previewHeight: 560,
+    flutter: "swirl_gallery.dart",
+    motion: true,
+    added: "2026-12-19",
+  },
+  {
     slug: "words-preloader",
     name: "Words Preloader",
     description: "Says a few words, one at a time, then the cover lifts away with a bowed edge to reveal the page.",
