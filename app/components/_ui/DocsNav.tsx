@@ -69,7 +69,7 @@ export function DocsNav({ count, theme = true, surface = "bg-[#fafafa]/85 dark:b
           </nav>
 
           <Link
-            href="/#all"
+            href="/build-anything"
             className="inline-flex h-9 items-center rounded-full bg-neutral-900 px-4 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition hover:bg-neutral-700 active:scale-[0.97] dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
           >
             Build

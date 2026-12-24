@@ -1,54 +1,58 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
-import { Mark } from "./Mark";
+import { useEffect, useRef } from "react";
+import { Lookbook, type LookbookItem } from "@/components/library/lookbook/lookbook";
+import { condensed } from "@/lib/condensed";
 
-/** A quiet, centred opening: the mark and a few small lines of text. */
-export function Hero({ count, handle }: { count: number; handle: string }) {
-  const reduce = useReducedMotion();
-  const rise = (delay: number) => ({
-    initial: reduce ? false : ({ opacity: 0, y: 10 } as const),
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] as const },
-  });
+export interface HeroEntry {
+  slug: string;
+  name: string;
+  /** What it comes in: "React, Flutter, Motion". */
+  editions: string;
+}
+
+/** A short silent film of a component, exported from its own Motion tab. It loads and plays only while it can be seen. */
+function Loop({ slug }: { slug: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const film = ref.current;
+    if (!film || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) void film.play().catch(() => {});
+      else film.pause();
+    });
+    io.observe(film);
+    return () => io.disconnect();
+  }, []);
+  return <video ref={ref} src={`/art/new/${slug}.mp4`} poster={`/art/new/${slug}.webp`} muted loop playsInline preload="none" className="block size-full object-cover" />;
+}
+
+/** The opening: the newest components in a numbered row, shown with one of them, the Lookbook. */
+export function Hero({ entries, count, author }: { entries: HeroEntry[]; count: number; author: string }) {
+  const items: LookbookItem[] = entries.map((e) => ({
+    picture: <Loop slug={e.slug} />,
+    name: e.name,
+    note: e.editions,
+    href: `/components/${e.slug}`,
+  }));
 
   return (
-    <section className="-mt-[72px] flex h-[min(100svh,760px)] min-h-[520px] w-full flex-col items-center justify-center px-6 text-neutral-900 dark:text-white">
-      <motion.div {...rise(0)}>
-        <Mark className="size-16" />
-      </motion.div>
-
-      <motion.div
-        {...rise(0.12)}
-        className="mt-5 grid grid-cols-1 gap-x-9 gap-y-4 text-center text-[11px] font-medium uppercase leading-[1.25] tracking-[0.01em] sm:grid-cols-2 sm:text-left"
-      >
-        <div className="sm:text-right">
-          <h1>
-            Open-source React components
-            <br />
-            with motion, detail and feel
-          </h1>
-          <p className="mt-2.5 font-normal text-neutral-500">
-            TOM
-            <br />
-            ©{new Date().getFullYear()}
-          </p>
-        </div>
-        <div>
-          <p>
-            Copy the code,
-            <br />
-            make it yours
-          </p>
-          <p className="mt-2.5">
-            {count} components
-            <br />
-            MIT licensed
-            <br />
-            {handle}
-          </p>
-        </div>
-      </motion.div>
+    <section className="mx-auto w-full max-w-[1400px] px-1 text-neutral-900 sm:px-2 dark:text-white">
+      <h1 className="sr-only">Open-source React and Flutter components with motion, detail and feel</h1>
+      <Lookbook
+        className="h-[calc(100svh-72px)] max-h-[1100px] min-h-[560px] w-full font-normal"
+        items={items}
+        color="transparent"
+        onColor="currentColor"
+        name="TOM"
+        nameFont={condensed.style.fontFamily}
+        nameSize={1.5}
+        title="New components / React and Flutter"
+        text="Open source, with motion, detail and feel. Copy the code and make it yours, or open the Motion tab and download a film."
+        facts={[["Made by", author]]}
+        footer={[`${count} components`, "MIT licensed", "Free"]}
+        labels={{ name: "Component", note: "Comes in", view: "Get the code" }}
+      />
     </section>
   );
 }

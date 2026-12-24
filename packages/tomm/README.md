@@ -75,6 +75,17 @@ Each name links to its page.
 | [Dynamic Island](https://tomm.one/components/dynamic-island) | A small pill that springs between sizes to say the small things: saved, copied, publishing, live. |
 | [Stairs Preloader](https://tomm.one/components/stairs-preloader) | Counts to 100, then lifts away as a staircase to reveal the page. |
 | [Hatoom Gallery](https://tomm.one/components/hatoom-gallery) | Photographs spiral out from the centre around a title, blurred while far away and sharp as they come close. Click one to open it. |
+| [Session Complete](https://tomm.one/components/session-complete) | A finish-line poster that plays: the result fills the frame and wipes away, the title lands word by word and the stats are typed out. |
+| [Product Story](https://tomm.one/components/product-story) | A product film for your own app, with soft sound. Words tumble, a ribbon of colour runs through, your screens get circled and answer, and reminders ring. |
+| [Color Rays](https://tomm.one/components/color-rays) | Rays of colour stream out from behind a title and breathe slowly, with the grain of an old print. Any colours, any words or your own logo, and a loop with no seam. |
+| [Kinetic Type](https://tomm.one/components/kinetic-type) | An 18 second type film cut to one beat: words come as odd letters, balls, rings, folders and keyboard keys, with your picture in it. Every scene, word, colour and the tempo can be changed, and all its sounds are made in code. |
+| [Word Globe](https://tomm.one/components/word-globe) | A ball with words around it, turning at an even pace. The words bend, narrow and pale as they go round the edge, and the loop has no seam. |
+| [Gradient Poster](https://tomm.one/components/gradient-poster) | A poster that plays: a soft, grainy gradient, a headline that lands word by word, and columns that rise under rules as they are drawn. Then it all leaves the way it came. |
+| [Menu Reel](https://tomm.one/components/menu-reel) | A tagline, then a screen for each product with its name repeated behind it. Each screen slides up and uncovers the next, which is already standing there. |
+| [Animated Quote](https://tomm.one/components/animated-quote) | A person printed on one colour, and a pane of frosted glass that rises over them. The quote drops in word by word, then the pane makes room for who said it. |
+| [Lookbook](https://tomm.one/components/lookbook) | A collection as a row of small numbered pictures. Choose one and it grows into a tall column, the others line up around it, and the words travel to their new places. |
+| [Project Showcase](https://tomm.one/components/project-showcase) | Two words change sides and lines while eight pictures, paired corner to corner, trade places and sizes around them. It loops without a seam. |
+| [Collection Teaser](https://tomm.one/components/collection-teaser) | A fashion teaser that plays: the name rises in letter by letter, a photo opens in the middle and grows until the person stands in front of the name. |
 | [Words Preloader](https://tomm.one/components/words-preloader) | Says a few words, one at a time, then the cover lifts away with a bowed edge to reveal the page. |
 | [Signature](https://tomm.one/components/signature) | An SVG signature that draws itself at a constant pen speed. |
 | [Number Flow](https://tomm.one/components/number-flow) | Digits spin like reels to their new value; formatting is handled by Intl. |

@@ -26,8 +26,8 @@ const slugs = fs
 
 fs.cpSync(path.join(library, "_lib"), path.join(src, "_lib"), { recursive: true });
 for (const slug of slugs) {
-  fs.mkdirSync(path.join(src, slug), { recursive: true });
-  fs.copyFileSync(path.join(library, slug, `${slug}.tsx`), path.join(src, slug, `${slug}.tsx`));
+  // The whole folder: some components keep their scenes or sounds in a file of their own.
+  fs.cpSync(path.join(library, slug), path.join(src, slug), { recursive: true });
 }
 fs.writeFileSync(
   path.join(src, "index.ts"),

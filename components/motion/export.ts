@@ -14,6 +14,10 @@
  * browser's own video encoder.
  */
 
+import type { Sound } from "./types";
+
+const SOUND_RATE = 48000;
+
 export type Engine = "native" | "svg";
 
 type DrawableContext = CanvasRenderingContext2D & {
@@ -87,18 +91,56 @@ export interface Painter {
   dispose: () => void;
 }
 
+/**
+ * Font rules that point to a font on the device. The copy below only takes along
+ * downloaded ones, and without these, letters the main font lacks (Arabic, say)
+ * would be drawn in another font than the one they were measured in.
+ */
+function deviceFonts() {
+  const rules: string[] = [];
+  for (const sheet of document.styleSheets) {
+    try {
+      for (const rule of sheet.cssRules) {
+        if (rule instanceof CSSFontFaceRule && rule.cssText.includes("local(") && !rule.cssText.includes("url(")) rules.push(rule.cssText);
+      }
+    } catch {
+      // A stylesheet from another site cannot be read.
+    }
+  }
+  return rules.join("\n");
+}
+
 /** Sets up one of the two ways of drawing the stage. */
 export async function createPainter(engine: Engine, canvas: HTMLCanvasElement, stage: HTMLElement, width: number, height: number): Promise<Painter> {
+  // A canvas that is the whole picture is copied as it is: exact, and many times faster.
+  const whole = stage.querySelector<HTMLCanvasElement>("canvas[data-motion-whole]");
+  if (whole) {
+    const ctx = canvas.getContext("2d")!;
+    return {
+      draw: async () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(whole, 0, 0, canvas.width, canvas.height);
+      },
+      dispose: () => {},
+    };
+  }
   if (engine === "native") return { draw: () => drawNative(canvas, stage), dispose: () => {} };
 
   const { createContext, destroyContext, domToCanvas } = await import("modern-screenshot");
+  const fonts = deviceFonts();
   const context = await createContext(stage, {
     width,
     height,
     scale: canvas.width / width,
     autoDestruct: false,
     // Films are drawn onto a canvas beside them (see below), which copies far faster than a film does.
-    filter: (node) => !(node instanceof HTMLVideoElement),
+    // Pictures a component only keeps to draw from are left out too.
+    filter: (node) => !(node instanceof HTMLVideoElement) && !(node instanceof Element && node.hasAttribute("data-motion-skip")),
+    onCreateForeignObjectSvg: (svg) => {
+      const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+      style.textContent = fonts;
+      svg.prepend(style);
+    },
   });
   const ctx = canvas.getContext("2d")!;
 
@@ -196,6 +238,7 @@ export async function encodeMp4({
   fps,
   duration,
   frame,
+  sound,
   onProgress,
   cancelled,
 }: {
@@ -204,10 +247,12 @@ export async function encodeMp4({
   /** ms */
   duration: number;
   frame: (time: number) => Promise<void>;
+  /** Sound to go with it. */
+  sound?: Sound | null;
   onProgress: (done: number, total: number) => void;
   cancelled: () => boolean;
 }) {
-  const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, QUALITY_VERY_HIGH, getFirstEncodableVideoCodec } = await import("mediabunny");
+  const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_VERY_HIGH, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec } = await import("mediabunny");
 
   // "in-memory" puts the index at the front of the file, so it plays at once wherever it is posted.
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
@@ -216,10 +261,31 @@ export async function encodeMp4({
 
   const source = new CanvasSource(canvas, { codec, bitrate: QUALITY_VERY_HIGH });
   output.addVideoTrack(source, { frameRate: fps });
+
+  let voice: { source: InstanceType<typeof AudioBufferSource>; buffer: AudioBuffer } | null = null;
+  if (sound) {
+    const audio = await getFirstEncodableAudioCodec(output.format.getSupportedAudioCodecs(), { numberOfChannels: 2, sampleRate: SOUND_RATE, bitrate: 256_000 });
+    if (!audio) throw new Error("This browser cannot put sound in a video. Turn the sound off to save it silent.");
+    // The rate every player and site expects of a film.
+    const mixer = new OfflineAudioContext(2, Math.ceil((duration / 1000) * SOUND_RATE), SOUND_RATE);
+    const recorded = mixer.createBuffer(2, sound.left.length, sound.rate);
+    recorded.copyToChannel(sound.left, 0);
+    recorded.copyToChannel(sound.right, 1);
+    const player = mixer.createBufferSource();
+    player.buffer = recorded;
+    player.connect(mixer.destination);
+    player.start();
+    voice = { source: new AudioBufferSource({ codec: audio, bitrate: 256_000 }), buffer: await mixer.startRendering() };
+    output.addAudioTrack(voice.source);
+  }
   await output.start();
 
   const total = Math.max(1, Math.round((duration / 1000) * fps));
   try {
+    if (voice) {
+      await voice.source.add(voice.buffer);
+      voice.source.close();
+    }
     for (let i = 0; i < total; i++) {
       if (cancelled()) {
         await output.cancel();

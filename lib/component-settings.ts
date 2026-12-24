@@ -29,13 +29,20 @@ interface SettingsRow {
   sort_order: number | null;
 }
 
+/** After a failed read, skip the database for this long so pages don't wait on it. */
+const RETRY_AFTER = 60_000;
+const TIMEOUT = 2_500;
+const state = globalThis as unknown as { __settingsDownUntil?: number };
+
 /** Public read (RLS allows select for the publishable key). */
 export async function getOverrides(): Promise<Record<string, ComponentOverride>> {
   if (!isDatabaseConfigured()) return {};
+  if ((state.__settingsDownUntil ?? 0) > Date.now()) return {};
   try {
     const { data, error } = await publicClient()
       .from(TABLE)
-      .select("slug,name,description,hidden,featured,sort_order");
+      .select("slug,name,description,hidden,featured,sort_order")
+      .abortSignal(AbortSignal.timeout(TIMEOUT));
     if (error) throw new Error(error.message);
     return Object.fromEntries(
       (data as SettingsRow[]).map((r) => [
@@ -51,7 +58,9 @@ export async function getOverrides(): Promise<Record<string, ComponentOverride>>
       ])
     );
   } catch (error) {
-    console.error("[component-settings] falling back to defaults:", error instanceof Error ? error.message : error);
+    state.__settingsDownUntil = Date.now() + RETRY_AFTER;
+    const cause = error instanceof Error ? ((error.cause as Error | undefined)?.message ?? error.message) : String(error);
+    console.warn(`[component-settings] database unreachable (${cause}); using defaults, retrying in ${RETRY_AFTER / 1000}s`);
     return {};
   }
 }

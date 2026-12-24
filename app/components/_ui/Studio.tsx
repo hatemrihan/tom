@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Eye, EyeOff, Maximize2, Minimize2, Pause, Play, Plus, Repeat, X } from "lucide-react";
+import { Eye, EyeOff, Maximize2, Minimize2, Pause, Play, Plus, Repeat, Volume2, VolumeX, X } from "lucide-react";
 import { specs } from "@/components/motion/specs";
 import { canEncode, createPainter, download, encodeMp4, imagesReady, pickEngine, seekMedia, toPng, type Painter } from "@/components/motion/export";
 import { FORMATS, type Field, type Format, type Media, type Segment, type Value, type Values } from "@/components/motion/types";
@@ -48,7 +48,7 @@ export default function Studio({ slug }: { slug: string }) {
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [loop, setLoop] = useState(true);
-  const [format, setFormat] = useState<Format>(FORMATS[0]);
+  const [format, setFormat] = useState<Format>(() => FORMATS.find((f) => f.id === spec.format) ?? FORMATS[0]);
   const [selected, setSelected] = useState<string | null>(null);
   const [group, setGroup] = useState<"design" | "animate">("design");
   const [scale, setScale] = useState<1.5 | 3>(1.5);
@@ -58,6 +58,7 @@ export default function Studio({ slug }: { slug: string }) {
   const [full, setFull] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [visible, setVisible] = useState(true);
+  const [quiet, setQuiet] = useState(true);
   const [engine] = useState(() => pickEngine());
   const [video] = useState(() => canEncode());
 
@@ -122,6 +123,66 @@ export default function Studio({ slug }: { slug: string }) {
     setPlaying((p) => !p);
   };
 
+  // The sound, for a piece that has any. It is made again a moment after something changes.
+  const speaker = useRef<AudioContext | null>(null);
+  useEffect(() => () => void speaker.current?.close().catch(() => {}), []);
+  const heard = running && !quiet && !!spec.sound;
+  useEffect(() => {
+    const ctx = speaker.current;
+    if (!heard || !ctx || !spec.sound) return;
+    let source: AudioBufferSourceNode | null = null;
+    let watch = 0;
+    const wait = setTimeout(() => {
+      const made = spec.sound?.(values);
+      if (!made) return;
+      const buffer = ctx.createBuffer(2, made.left.length, made.rate);
+      buffer.copyToChannel(made.left, 0);
+      buffer.copyToChannel(made.right, 1);
+      let from = 0;
+      const play = () => {
+        source?.stop();
+        source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = clock.current.loop;
+        source.connect(ctx.destination);
+        const at = Math.min(clock.current.time / 1000, buffer.duration);
+        source.start(0, at);
+        from = ctx.currentTime - at;
+      };
+      // The picture leads. After a jump on the timeline, or a slow moment, the sound catches up.
+      // While the picture is held, as in a tab nobody is looking at, it waits quietly.
+      let seen = -1;
+      let held = 0;
+      watch = window.setInterval(() => {
+        // The speakers take a moment to wake up.
+        if (ctx.state !== "running" || !ctx.currentTime) return;
+        const { time, duration } = clock.current;
+        held = time === seen ? held + 1 : 0;
+        seen = time;
+        if (held) {
+          if (held > 3) {
+            source?.stop();
+            source = null;
+          }
+          return;
+        }
+        if (!source) return play();
+        const gap = Math.abs((((ctx.currentTime - from) * 1000) % duration) - time);
+        if (Math.min(gap, duration - gap) > 90) play();
+      }, 100);
+    }, 120);
+    return () => {
+      clearTimeout(wait);
+      clearInterval(watch);
+      source?.stop();
+    };
+  }, [heard, spec, values]);
+  const listen = () => {
+    speaker.current ??= new AudioContext();
+    void speaker.current.resume();
+    setQuiet((q) => !q);
+  };
+
   // Films on the stage follow the playhead.
   useEffect(() => {
     for (const film of stage.current?.querySelectorAll("video") ?? []) {
@@ -162,6 +223,7 @@ export default function Studio({ slug }: { slug: string }) {
 
   const well = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(0.4);
+  const crisp = Math.min(3, Math.max(0.5, fit * (typeof window === "undefined" ? 1 : window.devicePixelRatio)));
   useEffect(() => {
     const el = well.current;
     if (!el) return;
@@ -187,11 +249,14 @@ export default function Studio({ slug }: { slug: string }) {
     setError("");
     set(key, { kind, url: URL.createObjectURL(file), name: file.name });
   };
-  // Adds pictures to the end of a list, or puts one in the place of another.
+  // Adds pictures (and films, where the list takes them) to the end of a list, or puts one in the place of another.
   const chooseMany = (key: string, files: File[], at?: number) => {
     if (!files.length) return;
-    const added = files.filter((f) => f.type.startsWith("image/")).map((f): Media => ({ kind: "image", url: URL.createObjectURL(f), name: f.name }));
-    setError(added.length < files.length ? "Only images can go here." : "");
+    const films = spec.fields.some((f) => f.key === key && f.type === "images" && f.films);
+    const added = files
+      .filter((f) => f.type.startsWith("image/") || (films && f.type.startsWith("video/")))
+      .map((f): Media => ({ kind: f.type.startsWith("video/") ? "video" : "image", url: URL.createObjectURL(f), name: f.name }));
+    setError(added.length < files.length ? `Only images${films ? " and films" : ""} can go here.` : "");
     if (!added.length) return;
     const list = values[key] as Media[];
     if (at === undefined) return set(key, [...list, ...added]);
@@ -237,6 +302,7 @@ export default function Studio({ slug }: { slug: string }) {
           fps,
           duration,
           frame,
+          sound: spec.sound?.(values),
           onProgress: (done, total) => setJob((j) => j && { ...j, done, total }),
           cancelled: () => cancel.current,
         });
@@ -262,6 +328,21 @@ export default function Studio({ slug }: { slug: string }) {
   const [frozen, setFrozen] = useState<number | null>(null);
   const span = frozen ?? duration;
   const tracks = spec.tracks(values);
+
+  // Picking a layer that is not on screen now goes to the moment it is.
+  const rows = useRef<HTMLDivElement>(null);
+  const pick = (id: string) => {
+    if (selected === id) return setSelected(null);
+    setSelected(id);
+    // Its row comes into view when the timeline is long enough to scroll.
+    const box = rows.current;
+    const top = tracks.findIndex((t) => t.layer === id) * 32;
+    if (box && top >= 0 && (top < box.scrollTop || top + 80 > box.scrollTop + box.clientHeight)) box.scrollTo({ top: top - box.clientHeight / 3, behavior: "smooth" });
+    const parts = tracks.find((t) => t.layer === id)?.segments ?? [];
+    if (!parts.length || parts.some((p) => now >= p.start && now < p.end)) return;
+    setPlaying(false);
+    setTime(parts[0].start + (parts[0].end - parts[0].start) * 0.7);
+  };
 
   const scrub = (e: React.PointerEvent) => {
     const rect = lane.current?.getBoundingClientRect();
@@ -304,7 +385,7 @@ export default function Studio({ slug }: { slug: string }) {
   /* --------------------------------- panel -------------------------------- */
 
   const shown = spec.fields.filter((f) => f.group === group && (!selected || f.layer === selected));
-  const code = spec.code(values);
+  const code = spec.code(values, format);
   const W = format.w;
   const H = format.h;
 
@@ -392,7 +473,7 @@ export default function Studio({ slug }: { slug: string }) {
             <div key={layer.id} className={cn("group flex items-center justify-between gap-2 px-4", selected === layer.id && "bg-neutral-100 dark:bg-neutral-900")}>
               <button
                 type="button"
-                onClick={() => setSelected(selected === layer.id ? null : layer.id)}
+                onClick={() => pick(layer.id)}
                 aria-pressed={selected === layer.id}
                 className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1.5 text-left uppercase", selected === layer.id ? LOUD : QUIET, !on && "line-through")}
               >
@@ -427,7 +508,7 @@ export default function Studio({ slug }: { slug: string }) {
             className="absolute left-0 top-0 origin-top-left overflow-hidden bg-white text-base font-normal normal-case leading-normal tracking-normal text-neutral-900"
             style={{ width: W, height: H, transform: `scale(${fit})` }}
           >
-            {spec.render(values, now)}
+            {spec.render(values, now, crisp)}
           </div>
         </div>
 
@@ -488,7 +569,7 @@ export default function Studio({ slug }: { slug: string }) {
               <div key={field.key}>
                 {heading && <p className={cn("mb-3 border-b pb-1.5", RULE, i > 0 && "mt-6")}>{heading}</p>}
                 {field.type === "images" ? (
-                  <Images label={field.label} value={values[field.key] as Media[]} onChange={(v) => set(field.key, v)} onFiles={(files, at) => chooseMany(field.key, files, at)} />
+                  <Images label={field.label} films={field.films} value={values[field.key] as Media[]} onChange={(v) => set(field.key, v)} onFiles={(files, at) => chooseMany(field.key, files, at)} />
                 ) : (
                   <Control field={field} value={values[field.key]} onChange={(v) => set(field.key, v)} onFile={(file) => choose(field.key, file)} />
                 )}
@@ -507,22 +588,27 @@ export default function Studio({ slug }: { slug: string }) {
       </div>
 
       {/* -------------------------------- timeline ---------------------------- */}
-      <div className={cn("grid select-none grid-cols-[84px_minmax(0,1fr)] border-t pb-2 [grid-area:time] md:grid-cols-[150px_minmax(0,1fr)]", RULE)}>
+      <div ref={rows} className={cn("grid max-h-[min(38vh,300px)] select-none grid-cols-[84px_minmax(0,1fr)] overflow-y-auto border-t pb-2 [grid-area:time] md:grid-cols-[150px_minmax(0,1fr)]", RULE)}>
         <div>
-          <div className="flex h-9 items-center gap-3 px-4">
+          <div className="sticky top-0 z-10 flex h-9 items-center gap-3 bg-white px-4 dark:bg-neutral-950">
             <button type="button" onClick={toggle} aria-label={playing ? "Pause" : "Play"} className={cn("cursor-pointer", LOUD)}>
               {playing ? <Pause className="size-3.5 fill-current" /> : <Play className="size-3.5 fill-current" />}
             </button>
             <button type="button" onClick={() => setLoop((l) => !l)} aria-pressed={loop} aria-label="Loop" className={cn("cursor-pointer", loop ? LOUD : QUIET)}>
               <Repeat className="size-3.5" />
             </button>
+            {spec.sound && (
+              <button type="button" onClick={listen} aria-pressed={!quiet} aria-label={quiet ? "Turn the sound on" : "Turn the sound off"} className={cn("cursor-pointer", quiet ? QUIET : LOUD)}>
+                {quiet ? <VolumeX className="size-3.5" /> : <Volume2 className="size-3.5" />}
+              </button>
+            )}
             <span className="hidden font-normal tabular-nums text-neutral-400 md:inline">{seconds(duration)}s</span>
           </div>
           {tracks.map((t) => (
             <button
               key={t.layer}
               type="button"
-              onClick={() => setSelected(selected === t.layer ? null : t.layer)}
+              onClick={() => pick(t.layer)}
               className={cn("block h-8 w-full cursor-pointer truncate px-4 text-left uppercase", selected === t.layer ? LOUD : QUIET)}
             >
               {t.name}
@@ -530,7 +616,7 @@ export default function Studio({ slug }: { slug: string }) {
           ))}
         </div>
 
-        <div className="overflow-hidden pr-5">
+        <div className="overflow-x-clip pr-5">
           <div
             ref={lane}
             className="relative cursor-pointer touch-none"
@@ -542,7 +628,7 @@ export default function Studio({ slug }: { slug: string }) {
             onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && scrub(e)}
           >
             {/* ruler */}
-            <div className="relative h-9">
+            <div className="sticky top-0 z-10 h-9 bg-white dark:bg-neutral-950">
               {ticks.map((ms) => (
                 <span key={ms} className="absolute bottom-2 font-normal tabular-nums text-neutral-400" style={{ left: `${(ms / span) * 100}%` }}>
                   {ms % 1000 === 0 ? (
@@ -552,6 +638,9 @@ export default function Studio({ slug }: { slug: string }) {
                   )}
                 </span>
               ))}
+              <span className="pointer-events-none absolute top-1 -translate-x-1/2 rounded-[3px] bg-neutral-900 px-1 py-0.5 leading-none tabular-nums text-white dark:bg-white dark:text-neutral-900" style={{ left: `${(now / span) * 100}%` }}>
+                {seconds(now)}
+              </span>
             </div>
 
             {/* bars */}
@@ -583,9 +672,7 @@ export default function Studio({ slug }: { slug: string }) {
             ))}
 
             {/* playhead */}
-            <div className="pointer-events-none absolute inset-y-0 w-px bg-neutral-900 dark:bg-white" style={{ left: `${(now / span) * 100}%` }}>
-              <span className="absolute left-0 top-1 -translate-x-1/2 rounded-[3px] bg-neutral-900 px-1 py-0.5 leading-none tabular-nums text-white dark:bg-white dark:text-neutral-900">{seconds(now)}</span>
-            </div>
+            <div className="pointer-events-none absolute inset-y-0 w-px bg-neutral-900 dark:bg-white" style={{ left: `${(now / span) * 100}%` }} />
           </div>
         </div>
       </div>
@@ -596,14 +683,14 @@ export default function Studio({ slug }: { slug: string }) {
           {engine === "native" ? (
             <canvas ref={canvas} width={W * scale} height={H * scale} style={{ display: "block", width: W, height: H }} {...drawableCanvas}>
               <div ref={surface} {...drawable} className={SURFACE} style={{ width: W, height: H }}>
-                {spec.render(values, job.time)}
+                {spec.render(values, job.time, scale)}
               </div>
             </canvas>
           ) : (
             <>
               <canvas ref={canvas} width={W * scale} height={H * scale} />
               <div ref={surface} className={SURFACE} style={{ width: W, height: H }}>
-                {spec.render(values, job.time)}
+                {spec.render(values, job.time, scale)}
               </div>
             </>
           )}
@@ -736,9 +823,10 @@ function Control({ field, value, onChange, onFile }: { field: Field; value: Valu
 }
 
 /** A list of pictures: click one to replace it, drag it (or use the arrow keys) to move it. */
-function Images({ label, value, onChange, onFiles }: { label: string; value: Media[]; onChange: (value: Media[]) => void; onFiles: (files: File[], at?: number) => void }) {
+function Images({ label, films, value, onChange, onFiles }: { label: string; films?: boolean; value: Media[]; onChange: (value: Media[]) => void; onFiles: (files: File[], at?: number) => void }) {
   const [dragged, setDragged] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const accept = films ? "image/*,video/*" : "image/*";
   const move = (from: number, to: number) => {
     if (from === to || to < 0 || to >= value.length) return;
     onChange(value.toSpliced(from, 1).toSpliced(to, 0, value[from]));
@@ -790,7 +878,7 @@ function Images({ label, value, onChange, onFiles }: { label: string; value: Med
             >
               <input
                 type="file"
-                accept="image/*"
+                accept={accept}
                 aria-label={`Replace image ${i + 1}, ${m.name}. Arrow keys move it.`}
                 className="sr-only"
                 onChange={(e) => take(e, i)}
@@ -801,8 +889,12 @@ function Images({ label, value, onChange, onFiles }: { label: string; value: Med
                   move(i, i + step);
                 }}
               />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={m.url} alt="" draggable={false} className="size-full object-cover" />
+              {m.kind === "video" ? (
+                <video src={m.url} muted playsInline preload="auto" className="size-full object-cover" />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={m.url} alt="" draggable={false} className="size-full object-cover" />
+              )}
             </label>
             <button
               type="button"
@@ -819,7 +911,7 @@ function Images({ label, value, onChange, onFiles }: { label: string; value: Med
         ))}
         <li className="aspect-square">
           <label className={cn("flex size-full cursor-pointer items-center justify-center rounded-md border border-dashed text-neutral-400 transition-colors focus-within:border-neutral-900 hover:border-neutral-900 dark:focus-within:border-white dark:hover:border-white", RULE)}>
-            <input type="file" accept="image/*" multiple aria-label="Add images" className="sr-only" onChange={(e) => take(e)} />
+            <input type="file" accept={accept} multiple aria-label="Add images" className="sr-only" onChange={(e) => take(e)} />
             <Plus className="size-3.5" />
           </label>
         </li>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import ComponentsLayout from "./components/layout";
-import { CATEGORIES } from "@/components/library/registry";
+import { CATEGORIES, registry } from "@/components/library/registry";
 import { getResolvedRegistry } from "@/lib/component-settings";
 import { site } from "@/lib/site";
 import { Browser } from "./components/_ui/Browser";
@@ -14,9 +14,12 @@ export const revalidate = 60;
 export const metadata: Metadata = {
   title: { absolute: "TOM Components — open-source React & Flutter UI by Hatem Rihan" },
   description:
-    "29 open-source components with motion for React and Flutter. One install, nothing to configure. By Hatem Rihan (TOM), software engineer.",
+    `${registry.length} open-source components with motion for React and Flutter. One install, nothing to configure. By Hatem Rihan (TOM), software engineer.`,
   alternates: { canonical: "/" },
 };
+
+/** The newest ones, in the opening. Each has a short film in public/art/new. */
+const NEW = ["product-story", "kinetic-type", "menu-reel", "color-rays", "word-globe", "animated-quote", "gradient-poster", "project-showcase", "collection-teaser"];
 
 /** Components that read well as small, frameless objects. */
 const SHELF = ["hold-to-confirm", "music-toggle", "horizontal-text-scroll", "result-slip", "expand-columns", "infinite-drag-grid"];
@@ -29,11 +32,16 @@ const STEPS = [
 
 export default async function Home() {
   const entries = await getResolvedRegistry();
+  const newest = NEW.flatMap((slug) => entries.filter((e) => e.slug === slug)).map((e) => ({
+    slug: e.slug,
+    name: e.name,
+    editions: ["React", e.flutter && "Flutter", e.motion && "Motion"].filter(Boolean).join(", "),
+  }));
   const shelf = SHELF.flatMap((slug) => entries.filter((e) => e.slug === slug)).map((e) => ({ slug: e.slug, name: e.name }));
 
   return (
     <ComponentsLayout>
-      <Hero count={entries.length} handle={"@" + site.social.x.split("/").pop()} />
+      <Hero entries={newest} count={entries.length} author={site.author} />
       <Objects entries={shelf} total={entries.length} />
 
       <main className="mx-auto w-full max-w-[1400px] px-4 pb-24 sm:px-6">

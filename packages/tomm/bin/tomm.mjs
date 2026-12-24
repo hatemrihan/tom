@@ -98,17 +98,24 @@ function copy(relative) {
   if (!written.includes(shown)) written.push(shown);
 }
 
-for (const name of names) {
-  const relative = path.join(name, `${name}.tsx`);
+const seen = new Set();
+function bring(relative) {
+  if (seen.has(relative)) return;
+  seen.add(relative);
   const code = fs.readFileSync(path.join(src, relative), "utf8");
   copy(relative);
   // shared helpers and extra packages this component imports
   for (const m of code.matchAll(/from\s+["']([^"']+)["']/g)) {
     const spec = m[1];
-    if (spec.startsWith("../_lib/")) copy(path.join("_lib", `${spec.slice("../_lib/".length)}.ts`));
+    // a file of its own, such as its scenes or its sounds
+    if (spec.startsWith("./")) {
+      const file = path.join(path.dirname(relative), spec.slice(2));
+      bring(fs.existsSync(path.join(src, `${file}.ts`)) ? `${file}.ts` : `${file}.tsx`);
+    } else if (spec.startsWith("../_lib/")) copy(path.join("_lib", `${spec.slice("../_lib/".length)}.ts`));
     else if (!spec.startsWith(".") && spec !== "react" && !spec.startsWith("motion")) packages.add(spec);
   }
 }
+for (const name of names) bring(path.join(name, `${name}.tsx`));
 
 // only mention packages the project does not already list
 let have = {};

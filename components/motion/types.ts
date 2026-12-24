@@ -34,8 +34,8 @@ export type Field =
   | (FieldBase & { type: "select"; options: [string, string][] })
   | (FieldBase & { type: "number"; min: number; max: number; step: number; unit?: string })
   | (FieldBase & { type: "media" })
-  /** A list of pictures: add, remove, replace, reorder. */
-  | (FieldBase & { type: "images" });
+  /** A list of pictures: add, remove, replace, reorder. With `films`, it takes films too. */
+  | (FieldBase & { type: "images"; films?: boolean });
 
 export interface Layer {
   id: string;
@@ -60,17 +60,28 @@ export interface Track {
   segments: Segment[];
 }
 
+/** Two channels of sound, `rate` samples a second. */
+export interface Sound {
+  left: Float32Array<ArrayBuffer>;
+  right: Float32Array<ArrayBuffer>;
+  rate: number;
+}
+
 export interface MotionSpec<V extends Values = Values> {
   defaults: V;
+  /** The shape of the frame to begin with. 16:9 when left out. */
+  format?: Format["id"];
   fields: Field[];
   layers: Layer[];
   /** Length of the piece, in ms. */
   duration: (v: V) => number;
   tracks: (v: V) => Track[];
-  /** The real component at one moment. It fills the stage. */
-  render: (v: V, time: number) => ReactNode;
+  /** The real component at one moment. It fills the stage. `pixels` is how many are drawn for each one of the stage. */
+  render: (v: V, time: number, pixels: number) => ReactNode;
+  /** The sound of the whole piece, for one that has any. */
+  sound?: (v: V) => Sound | null;
   /** The same values, written out as code. */
-  code: (v: V) => { tsx: string; dart?: string };
+  code: (v: V, format: Format) => { tsx: string; dart?: string };
 }
 
 export const FORMATS = [

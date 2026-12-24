@@ -47,4 +47,14 @@ The owner's review of every component (11 Nov 2026). Status is updated as work l
 ## Assets
 
 - `public/people/`: public-domain portraits from Wikimedia Commons (Feynman 1939 MIT yearbook, Einstein 1921 by F. Schmutzer, Curie c. 1920, Bohr, Dirac 1933, Schrödinger, Oppenheimer, Tesla c. 1890).
+- `public/art/teaser/`: the Tesla portrait from `public/people/`, with more of its own backdrop above the head, and the same picture with the background removed.
+- `public/art/quote/`: the face from the Tesla portrait, on white. The quote in Animated Quote is from Tesla's My Inventions (Electrical Experimenter, 1919), checked on Wikisource.
+- Gradient Poster shows the highest temperature of each day in Los Angeles, 16 to 22 March 2026, from the Open-Meteo archive. Its gradient and grain are drawn in code, no picture.
+- `public/art/story/healnote.webp`: the HealNote mark, from the owner's brand files. The screens in Product Story are drawn after the real HealNote ones; the patients in them are made up. Its bells, heartbeat and warm tone are worked out in code, no recordings.
+- Color Rays is drawn in code, no picture. Its words are our own.
+- `public/art/kinetic/`: the can, chess pieces, lemon, magnifier and keyboard key of Kinetic Type, drawn for it with a shader. Its sounds are worked out in code, no recordings, and its words are our own.
+- `public/art/menu/`: four bouquets cut out of the Warda screenshots in `public/work/warda/`, with the names they have in the shop.
+- `public/art/lookbook/`: cut from the Jayash screenshots in `public/work/jayash/` and `public/images/`. The names under them say what is in the picture.
+- `public/art/new/`: short silent films of our own components for the homepage, exported from their Motion tabs at 4:5.
+- `public/art/showcase/`: cut from the project screenshots in `public/work/` and `public/images/` (Warda, Nader, Jayash, Ocasoo, Target, Deya).
 - `public/audio/satie-gymnopedie-1.mp3`: first 75 seconds of a public-domain recording of Satie's Gymnopédie No. 1, from Wikimedia Commons.
