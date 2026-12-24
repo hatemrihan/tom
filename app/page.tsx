@@ -6,7 +6,6 @@ import { site } from "@/lib/site";
 import { Browser } from "./components/_ui/Browser";
 import { groupByCategory } from "./components/_ui/group";
 import { Hero } from "./components/_ui/Hero";
-import { Objects } from "./components/_ui/Objects";
 import { WorkWithMe } from "./components/_ui/DocsChrome";
 
 export const revalidate = 60;
@@ -21,9 +20,6 @@ export const metadata: Metadata = {
 /** The newest ones, in the opening. Each has a short film in public/art/new. */
 const NEW = ["product-story", "kinetic-type", "menu-reel", "color-rays", "word-globe", "animated-quote", "gradient-poster", "project-showcase", "collection-teaser"];
 
-/** Components that read well as small, frameless objects. */
-const SHELF = ["hold-to-confirm", "music-toggle", "horizontal-text-scroll", "result-slip", "expand-columns", "infinite-drag-grid"];
-
 const STEPS = [
   ["01", "Install it", "npm i tomm-ui"],
   ["02", "Import a component", 'import { HoldToConfirm } from "tomm-ui"'],
@@ -37,12 +33,10 @@ export default async function Home() {
     name: e.name,
     editions: ["React", e.flutter && "Flutter", e.motion && "Motion"].filter(Boolean).join(", "),
   }));
-  const shelf = SHELF.flatMap((slug) => entries.filter((e) => e.slug === slug)).map((e) => ({ slug: e.slug, name: e.name }));
 
   return (
     <ComponentsLayout>
       <Hero entries={newest} count={entries.length} author={site.author} />
-      <Objects entries={shelf} total={entries.length} />
 
       <main className="mx-auto w-full max-w-[1400px] px-4 pb-24 sm:px-6">
         <section id="all" className="mt-28 scroll-mt-24">
